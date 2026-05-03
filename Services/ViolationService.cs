@@ -111,6 +111,23 @@ namespace visionguard.Services
             };
         }
 
+        /// <summary>
+        /// Maps the AI model's raw violation labels to the internal PPEType enum.
+        /// AI sends: "NO-Hardhat", "NO-Safety Vest", "NO-Mask", "NO-Gloves"
+        /// </summary>
+        private static PPEType NormalizeViolationType(string raw)
+        {
+            return raw.Trim().ToLowerInvariant() switch
+            {
+                "no-hardhat"    => PPEType.HELMET,
+                "no-safety vest"=> PPEType.VEST,
+                "no-mask"       => PPEType.MASK,
+                "no-gloves"     => PPEType.GLOVES,
+                // Fallback: try to parse the raw string directly (e.g. "HELMET", "VEST" …)
+                _ => Enum.TryParse<PPEType>(raw, true, out var parsed) ? parsed : PPEType.HELMET
+            };
+        }
+
         public async Task<ViolationDto> CreateViolationAsync(CreateViolationRequest request)
         {
             // Validate foreign keys (simplified)
@@ -120,7 +137,7 @@ namespace visionguard.Services
             if (!workerExists) throw new Exception("Worker not found");
             if (!cameraExists) throw new Exception("Camera not found");
 
-            Enum.TryParse<PPEType>(request.ViolationType, true, out var type);
+            var type = NormalizeViolationType(request.ViolationType);
 
             var violation = new Violation
             {
